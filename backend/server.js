@@ -21,7 +21,7 @@ const pool = new Pool({
   password: process.env.DB_PASSWORD,
   port: process.env.DB_PORT,
   ssl: { rejectUnauthorized: false },
-});cd backend
+});
 
 pool.connect()
   .then(() => console.log('Connected to PostgreSQL database successfully!'))
