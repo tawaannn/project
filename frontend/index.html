@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบจัดการหอพัก IoT</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- ================= 1. หน้า LOGIN ================= -->
+    <div id="login-container" class="login-wrapper">
+        <div class="login-card">
+            <div id="tenant-login-section">
+                <h2>เข้าสู่ระบบผู้เช่าหอพัก</h2>
+                <form onsubmit="handleTenantLogin(event)">
+                    <div class="form-group">
+                        <label for="roomId">RoomID (เลขห้อง):</label>
+                        <input type="text" id="roomId" required placeholder="กรอกรหัสผู้ใช้">
+                    </div>
+                    <div class="form-group">
+                        <label for="contactInfo">Password (รหัสผ่าน):</label>
+                        <input type="password" id="contactInfo" required placeholder="กรอกรหัสผ่าน">
+                    </div>
+                    <button type="submit" class="btn-login">เข้าสู่ระบบ (ผู้เช่า)</button>
+                    <div id="tenantErrorMsg" class="error-msg"></div>
+                </form>
+                <button class="switch-btn" onclick="switchToAdmin()">👉 ไปหน้าเข้าสู่ระบบสำหรับ Admin</button>
+            </div>
+
+            <div id="admin-login-section" style="display: none;">
+                <h2>เข้าสู่ระบบ Admin</h2>
+                <form onsubmit="handleAdminLogin(event)">
+                    <div class="form-group">
+                        <label for="adminId">Admin ID (รหัสผู้ใช้):</label>
+                        <input type="number" id="adminId" required placeholder="กรอกรหัสผู้ใช้">
+                    </div>
+                    <div class="form-group">
+                        <label for="adminEmail">Password (รหัสผ่าน):</label>
+                        <input type="password" id="adminEmail" required placeholder="กรอกรหัสผ่าน">
+                    </div>
+                    <button type="submit" class="btn-login admin">เข้าสู่ระบบ (Admin)</button>
+                    <div id="adminErrorMsg" class="error-msg"></div>
+                </form>
+                <button class="switch-btn" onclick="switchToTenant()">👈 กลับไปหน้าเข้าสู่ระบบผู้เช่า</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 2. DASHBOARD ผู้เช่า (TENANT) ================= -->
+    <div id="tenant-dashboard" style="display: none;">
+        <div class="navbar">
+            <h2>🏠 ระบบผู้เช่า - ข้อมูลห้องพัก</h2>
+            <button class="logout-btn" onclick="handleLogout()">ออกจากระบบ</button>
+        </div>
+
+        <div class="container">
+            <div class="tabs">
+                <button class="tab-btn active" onclick="switchTenantTab('leases', event)">📄 สัญญาเช่าของฉัน</button>
+                <button class="tab-btn" onclick="switchTenantTab('anomaly', event)">⚡ สถานะไฟฟ้าและการแจ้งเตือน</button>
+                <button class="tab-btn" onclick="switchTenantTab('usage', event)">📊 สถิติการใช้ไฟฟ้า</button>
+            </div>
+
+            <div id="tenant-tab-leases" class="tab-content active">
+                <div class="card-section">
+                    <h3 id="tenantWelcomeTitle">สัญญาเช่าห้องพัก</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>รหัสสัญญา</th>
+                                <th>ห้อง</th>
+                                <th>ผู้เช่า</th>
+                                <th>ผู้ให้เช่า</th>
+                                <th>วันเริ่ม</th>
+                                <th>วันสิ้นสุด</th>
+                                <th>สถานะ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tenantLeasesTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="tenant-tab-anomaly" class="tab-content">
+                <div class="card-section">
+                    <h3>⚡ ประวัติการแจ้งเตือนและสถานะพลังงานไฟฟ้าห้องของคุณ</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ข้อความแจ้งเตือน</th>
+                                <th>ประเภท</th>
+                                <th>เวลา</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tenantAlertsTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <div id="tenant-tab-usage" class="tab-content">
+                <div class="card-section">
+                    <h3>📅 สรุปการใช้ไฟฟ้าประจำวัน (30 วันล่าสุด)</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>วันที่</th>
+                                <th>หน่วยไฟฟ้า (kWh)</th>
+                                <th>ค่าไฟ (บาท)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tenantDailyUsageTableBody"></tbody>
+                    </table>
+                </div>
+
+                <div class="card-section" style="margin-top: 20px;">
+                    <h3>🗓️ สรุปการใช้ไฟฟ้าประจำเดือน</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ประจำเดือน</th>
+                                <th>หน่วยไฟฟ้า (kWh)</th>
+                                <th>ค่าไฟรวม (บาท)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tenantMonthlyUsageTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 3. DASHBOARD แอดมิน (ADMIN) ================= -->
+    <div id="admin-dashboard" style="display: none;">
+        <div class="navbar">
+            <h2>🔧 ระบบแอดมิน - จัดการหอพัก</h2>
+            <button class="logout-btn" onclick="handleLogout()">ออกจากระบบ</button>
+        </div>
+
+        <div class="container">
+            <div class="tabs">
+                <button class="tab-btn admin-active" onclick="switchAdminTab('rooms', event)">🏢 ห้องพัก</button>
+                <button class="tab-btn" onclick="switchAdminTab('leases', event)">📄 สัญญาเช่า</button>
+                <button class="tab-btn" onclick="switchAdminTab('users', event)">👤 จัดการผู้ใช้</button>
+                <button class="tab-btn" onclick="switchAdminTab('alerts', event)">🚨 แจ้งเตือนไฟฟ้า</button>
+                <button class="tab-btn" onclick="switchAdminTab('tariff', event)">⚡ ตั้งค่าเกณฑ์ไฟฟ้า</button>
+                <button class="tab-btn" onclick="switchAdminTab('summary', event)">📊 สรุปค่าไฟภาพรวม</button>
+            </div>
+
+            <!-- 3.1 แท็บห้องพัก -->
+            <div id="admin-tab-rooms" class="tab-content active">
+                <div class="stats-grid">
+                    <div class="stat-card purple"><h3 id="stat-total">0</h3><p>ห้องทั้งหมด</p></div>
+                    <div class="stat-card green"><h3 id="stat-occupied">0</h3><p>มีผู้เช่า</p></div>
+                    <div class="stat-card blue"><h3 id="stat-vacant">0</h3><p>ห้องว่าง</p></div>
+                </div>
+                <div class="card-section">
+                    <h3>➕ เพิ่มห้องพักใหม่</h3>
+                    <form onsubmit="handleAddRoom(event)">
+                        <div class="form-row">
+                            <input type="text" id="newRoomId" required placeholder="เลขห้อง เช่น 103">
+                            <input type="number" id="newFloor" required placeholder="ชั้น เช่น 1">
+                            <select id="newStatus">
+                                <option value="Vacant">Vacant (ห้องว่าง)</option>
+                                <option value="Occupied">Occupied (มีผู้เช่า)</option>
+                                <option value="Maintenance">Maintenance (ปิดปรับปรุง)</option>
+                            </select>
+                            <button type="submit" class="btn-submit">บันทึกห้องใหม่</button>
+                        </div>
+                    </form>
+                </div>
+                <div class="card-section">
+                    <h3>🏢 รายการห้องพักทั้งหมด</h3>
+                    <table>
+                        <thead>
+                            <tr><th>รหัสห้อง</th><th>ชั้น</th><th>สถานะ</th><th>ผู้เช่าปัจจุบัน</th><th>จัดการ</th></tr>
+                        </thead>
+                        <tbody id="adminRoomsTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 3.2 แท็บสัญญาเช่า -->
+            <div id="admin-tab-leases" class="tab-content">
+                <div class="card-section">
+                    <h3>➕ สร้างสัญญาเช่าใหม่</h3>
+                    <form onsubmit="handleAddLease(event)">
+                        <div class="form-row">
+                            <select id="leaseRoomId" required><option value="">-- เลือกห้องพัก --</option></select>
+                            <select id="leaseTenantId" required><option value="">-- เลือกผู้เช่า --</option></select>
+                            <select id="leaseLandlordId" required><option value="">-- เลือกผู้ให้เช่า (Admin) --</option></select>
+                            <input type="date" id="leaseStartDate" required>
+                            <input type="date" id="leaseEndDate">
+                            <button type="submit" class="btn-submit">บันทึกสัญญา</button>
+                        </div>
+                    </form>
+                </div>
+                <div class="card-section">
+                    <h3>📄 รายการสัญญาเช่าทั้งหมด</h3>
+                    <table>
+                        <thead>
+                            <tr><th>รหัสสัญญา</th><th>ห้อง</th><th>ผู้เช่า</th><th>ผู้ให้เช่า</th><th>วันเริ่ม</th><th>วันสิ้นสุด</th><th>สถานะ</th><th>จัดการ</th></tr>
+                        </thead>
+                        <tbody id="adminLeasesTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <!-- 3.3 แท็บจัดการผู้ใช้ -->
+            <div id="admin-tab-users" class="tab-content">
+                <div class="card-section">
+                    <h3>➕ เพิ่มผู้ใช้งานใหม่</h3>
+                    <form onsubmit="handleAddUser(event)">
+                        <div class="form-row">
+                            <input type="number" id="newUserId" required placeholder="User ID หรือ เลขห้อง">
+                            <input type="text" id="newUserName" required placeholder="ชื่อ-นามสกุล เช่น สมชาย ใจดี">
+                            <input type="text" id="newContactInfo" required placeholder="ข้อมูลติดต่อ (เบอร์โทร/รหัสผ่าน)">
+                            <select id="newUserRole" onchange="handleRoleChange(this)">
+                                <option value="Tenant">Tenant (ผู้เช่า)</option>
+                                <option value="Admin">Admin (ผู้ดูแลระบบ)</option>
+                            </select>
+                            <button type="submit" class="btn-submit">บันทึกผู้ใช้</button>
+                        </div>
+                    </form>
+                </div>
+                <div class="card-section">
+                    <h3>👤 รายชื่อผู้ใช้งานทั้งหมดในระบบ</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>รหัสผู้ใช้ (User ID)</th>
+                                <th>ชื่อ-นามสกุล</th>
+                                <th>ข้อมูลติดต่อ</th>
+                                <th>สิทธิ์การใช้งาน (Role)</th>
+                                <th>จัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminUsersTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 3.4 แท็บแจ้งเตือนไฟฟ้าของ Admin -->
+            <div id="admin-tab-alerts" class="tab-content">
+                <div class="card-section">
+                    <h3>🚨 ประวัติการแจ้งเตือนความผิดปกติทางไฟฟ้า</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>รหัส</th>
+                                <th>ห้องพัก</th>
+                                <th>ข้อความแจ้งเตือน</th>
+                                <th>ประเภท</th>
+                                <th>เวลา</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminAlertsTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 3.5 แท็บตั้งค่าเกณฑ์ไฟฟ้าของ Admin -->
+            <div id="admin-tab-tariff" class="tab-content">
+                <div class="card-section">
+                    <h3>⚡ ตั้งค่าเกณฑ์การใช้ไฟฟ้า (Watts, Voltage, Current Thresholds)</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>รหัสห้อง</th>
+                                <th>ชั้น</th>
+                                <th>เรทค่าไฟ (บาท/หน่วย)</th>
+                                <th>เกณฑ์กำลังไฟ (Watts)</th>
+                                <th>เกณฑ์แรงดัน (Voltage)</th>
+                                <th>เกณฑ์กระแส (Current)</th>
+                                <th>จัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminTariffTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 3.6 ส่วนแสดงผลแท็บสรุปภาพรวมของ Admin -->
+            <div id="admin-tab-summary" class="tab-content">
+                <div class="card-section">
+                    <h3>📊 ภาพรวมสรุปการใช้ไฟฟ้าและค่าใช้จ่ายรายเดือน (ทุกห้อง)</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ประจำเดือน</th>
+                                <th>ห้อง</th>
+                                <th>ชั้น</th>
+                                <th>ผู้เช่า</th>
+                                <th>หน่วยไฟฟ้า (kWh)</th>
+                                <th>ค่าไฟรวม (บาท)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminMonthlySummaryTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
