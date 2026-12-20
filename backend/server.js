@@ -620,8 +620,3 @@ setInterval(async () => {
   }
 }, 10*60*1000); // ทำงานทุกๆ 1 นาที
 
-// --- Server Startup ---
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log(`Node.js server is running on port ${PORT}`);
-});
